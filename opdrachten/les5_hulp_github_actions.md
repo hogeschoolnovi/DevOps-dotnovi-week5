@@ -15,7 +15,7 @@ Onderstaand fragment plaats je onder `jobs:` van je **bestaande CI-workflow**. H
 ```yaml
   publish:
     needs: [test, lint]   # Vervang door de echte namen van AL je verplichte CI-jobs
-    if: github.ref == 'refs/heads/main'  # Pas aan als je OIDC-branch anders heet
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'  # Pas de branch zo nodig aan
     runs-on: ubuntu-latest
 
     permissions:
@@ -24,7 +24,9 @@ Onderstaand fragment plaats je onder `jobs:` van je **bestaande CI-workflow**. H
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Login to Azure via OIDC
         uses: azure/login@v3
@@ -33,7 +35,7 @@ Onderstaand fragment plaats je onder `jobs:` van je **bestaande CI-workflow**. H
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      # TODO 1: Log Docker in bij ACR (zoals in A.3).
+      # TODO 1: Log Docker in bij jouw ACR (zoals in A.3); gebruik je eigen Resource Group.
       # TODO 2: Bouw de volledige ACR-imageverwijzing met tag v2.
       # TODO 3: Publiceer dezelfde image naar ACR met docker push.
       # TODO 4: Werk ca-dotnovi-lab bij naar die image met az containerapp update --image.
@@ -43,9 +45,9 @@ Onderstaand fragment plaats je onder `jobs:` van je **bestaande CI-workflow**. H
 
 - **`needs:` verwijst naar job-ID's, niet naar de getoonde namen van stappen.** Heb je één CI-job die alle tests en linting uitvoert? Verwijs dan alleen naar die job. Alle verplichte CI-jobs moeten succesvol zijn vóór `publish`.
 - **Elke job draait op een eigen runner.** Daarom heeft `publish` opnieuw `actions/checkout`, OIDC-permissies en `azure/login@v3` nodig. Binnen `publish` hoef je na de ACR-push **niet nog een keer** bij Azure in te loggen om te deployen.
-- **Branchbeveiliging:** de `if`-voorwaarde moet overeenkomen met de branch in je federated credential. De bestaande CI-workflow start al automatisch bij `push`.
-- **Azure-rechten:** `id-github-dotnovi` heeft al `AcrPush` (A.2) en de rechten voor Container Apps uit je voorbereiding. Ken die niet opnieuw toe. De **system-assigned identity van de Container App** is uitsluitend voor het ophalen van de private image (`AcrPull`).
-- **Eén imageverwijzing:** gebruik voor `docker build`, `docker push` en `az containerapp update --image` exact dezelfde volledige verwijzing: `<login-server>/dotnovi:v2`. Neem de echte login server over uit de Azure Portal.
+- **Branchbeveiliging:** de `if`-voorwaarde moet overeenkomen met de branch in je federated credential. De bestaande CI-workflow start al automatisch bij `push`. De eventvoorwaarde voorkomt deployments vanuit pull requests en handmatige CI-runs.
+- **Azure-rechten:** `id-github-dotnovi` heeft al `AcrPush` en `Container Registry Configuration Reader and Data Access Configuration Reader` (A.2) en de rechten voor Container Apps uit je voorbereiding. Ken die niet opnieuw toe. De **system-assigned identity van de Container App** is uitsluitend voor het ophalen van de private image (`AcrPull`).
+- **Eén imageverwijzing:** gebruik voor `docker build`, `docker push` en `az containerapp update --image` exact dezelfde volledige verwijzing: `<login-server>/dotnovi:v2`. Neem de echte login server over uit de Azure Portal (de hostnaam kan een hash bevatten). Gebruik nergens de voorbeeldnaam van een andere student.
 - **Geen credentials in YAML:** bewaar geen registrywachtwoorden, admin-inloggegevens of client secrets in je workflow.
 
 Gebruik bij het bijwerken van de bestaande Container App de [Microsoft-documentatie voor `az containerapp update`](https://learn.microsoft.com/en-us/cli/azure/containerapp#az-containerapp-update). De commando's worden op de **GitHub-hosted runner** uitgevoerd, niet op jouw laptop.
@@ -58,9 +60,11 @@ Gebruik de controlepunten uit [B.3 in de hoofdopdracht](./LES5.md#b3--test-de-au
 | --- | --- |
 | `publish` start niet of wordt overgeslagen | `needs:`, echte CI-job-ID's, status van de tests en branchvoorwaarde |
 | Azure-login mislukt | `id-token: write`, federated credential (repo en branch), client-, tenant- en subscription-ID |
+| `az acr login` geeft 403 op `registries/read` | Controleer de aanvullende rol Container Registry Configuration Reader and Data Access Configuration Reader op jouw ACR |
 | `docker push` wordt geweigerd | ACR-login en `AcrPush` voor `id-github-dotnovi` op de juiste registry |
-| `az containerapp update` wordt geweigerd | `ca-dotnovi-lab`, `rg-dotnovi-lab`, subscription en Azure RBAC-rechten |
+| `az containerapp update` wordt geweigerd | `ca-dotnovi-lab`, jouw toegewezen Resource Group, subscription en Azure RBAC-rechten |
 | Nieuwe revisie haalt de image niet op | System-assigned identity van de Container App, `AcrPull`, juiste login server en tag `v2` |
+| Activation failed / Startup probe failed | Controleer ingress en alle drie TCP-probes op poort 3000 |
 | Workflow slaagt maar oude versie blijft zichtbaar | Actieve revisie, verkeersverdeling, gebruikte image en zichtbare wijziging |
 
 > **Let op:** `/version` kan in ronde 1 nog `commit: "unknown"` tonen. De koppeling aan de commit-SHA volgt in ronde 2.
