@@ -27,8 +27,6 @@ Als voorbereiding heb je gezorgd voor:
 
 > **Onderwijsomgeving:** gebruik uitsluitend je toegewezen Resource Group en North Europe. Je hebt Contributor en beperkte RBAC Administrator-rechten; je mag alleen de vier toegestane rollen aan service principals toewijzen. Maak geen extra Resource Groups, databases of monitoringresources aan. Nog geen uitnodiging ontvangen? Meld dit bij de docent; werk zo nodig samen zonder accounts of credentials te delen.
 
-> **Controleer je broncode:** deze opdracht gaat uit van Express op poort 3000 en de endpoints `/version`, `/health/live` en `/health/ready`. Niet elke oudere dotNOVI-versie bevat deze endpoints. Controleer je eigen code en Dockerfile vóór je begint. Ontbreken ze, gebruik dan in overleg met de docent de bijgewerkte implementatie uit [week 1](https://github.com/hogeschoolnovi/DevOps-dotnovi-week1) zonder je eigen CI-werk te overschrijven. Controleer dat de applicatie zonder database start.
-
 Werkt je OIDC-authenticatie niet? Vraag de docent om hulp. Gebruik geen alternatieve inlogmethode met opgeslagen wachtwoorden of client secrets om de OIDC-configuratie te omzeilen.
 
 > **Let op:** in deze les richt je nog geen PostgreSQL-database in Azure in. dotNOVI kan als HTTP-service draaien zonder werkende databaseverbinding. Daarom is `/health/live` het controlepunt voor deze ronde; `/health/ready` kan terecht `HTTP 503` retourneren.
