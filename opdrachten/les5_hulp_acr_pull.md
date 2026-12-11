@@ -10,20 +10,23 @@ Dit is **niet** de identiteit `id-github-dotnovi`: die gebruikt GitHub Actions o
 
 ## 1. Maak eerst de Container App aan
 
-1. Open de [Azure Portal](https://portal.azure.com) en maak een Container App met de naam `ca-dotnovi-lab` in Resource Group `rg-dotnovi-lab`.
-2. Selecteer je Container Apps Environment `cae-dotnovi-lab` (maak die aan als deze nog niet bestaat).
-3. Kies bij de containerimage voorlopig de **publieke quickstart-image** (`Simple hello world container`). Zo kan de Container App worden aangemaakt voordat de private registry-authenticatie is ingesteld.
-4. Gebruik de overige instellingen uit [opdracht A.4](./LES5.md#a4--deploy-naar-azure-container-apps), waaronder externe ingress en de juiste target port zodra je dotNOVI gebruikt.
+1. Gebruik het [ARM-template](./azure-container-app-template.json) en de Portal-stappen in [A.4](./LES5.md#a4--deploy-naar-azure-container-apps). Kies Education - Azure Labs, jouw toegewezen Resource Group en North Europe.
+2. De template maakt `cae-dotnovi-lab` en `ca-dotnovi-lab` aan met Consumption, één container, Single Revision Mode en min. 0 / max. 1 replica. Er wordt geen Log Analytics Workspace aangemaakt.
+3. De publieke quickstart-image gebruikt poort 80. Controleer of de Application URL bereikbaar is.
+4. Open bij de Container App **Identity → System assigned**, zet Status op On en klik op Save.
+5. Open jouw ACR → **Access control (IAM) → Add role assignment**. Kies AcrPull en wijs de rol toe aan de system-assigned managed identity van `ca-dotnovi-lab` (niet aan `id-github-dotnovi`).
 
 ## 2. Vervang de quickstart-image door dotNOVI
 
-1. Open `ca-dotnovi-lab` in de Azure Portal en ga naar **Containers → Edit and deploy**.
-2. Open de containerconfiguratie en kies als **Image source**: **Azure Container Registry**.
-3. Selecteer je eigen registry. Gebruik repository `dotnovi` en tag `v1`.
-4. Kies bij **Authentication type** voor **Managed identity** en bij **Managed identity** voor **System assigned**.
-5. Sla de configuratie op en maak de nieuwe revisie aan.
+1. Open bij de Container App **Networking → Ingress** en wijzig de target port naar 3000. Sla op. De quickstart kan tijdelijk onbereikbaar worden.
+2. Open **Revisions and replicas → Create new revision → Containers**. Bewerk de bestaande container; voeg geen extra container toe.
+3. Kies **Image source: Azure Container Registry**, selecteer je eigen registry, repository `dotnovi` en tag `v1`.
+4. Kies **Authentication type: Managed identity → System assigned**.
+5. Controleer CPU en geheugen (0.25 vCPU / 0.5 GiB of 0.5 vCPU / 1 GiB).
+6. Open **Health probes** binnen het containerformulier. Wijzig bij Startup, Liveness en Readiness de TCP-poort van 80 naar 3000. Als probes ontbreken, controleer dat de automatisch aangemaakte probes de juiste target port gebruiken. Gebruik geen databaseafhankelijke HTTP-readinessprobe.
+7. Sla het containerformulier op. Controleer dat de image correct is en de schaalinstellingen 0–1 zijn. Maak de nieuwe revisie aan (optioneel suffix `dotnovi-v1`).
 
-De system-assigned identity hoort bij deze Container App. De Portal probeert bij het aanmaken van de revisie automatisch de benodigde rol `AcrPull` op jouw ACR toe te kennen. De precieze Portal-benamingen kunnen per versie iets verschillen.
+De precieze Portal-benamingen kunnen per versie iets verschillen. Nieuwe roltoewijzingen kunnen enige tijd nodig hebben om door te werken.
 
 ## 3. Controleer de rechten als de image niet wordt opgehaald
 
@@ -42,10 +45,13 @@ Open bij je Container App **Revisions and replicas** (of **Revision management**
 | --- | --- |
 | Image kan niet worden opgehaald | Exacte **Login server**, repository `dotnovi` en tag `v1`; `AcrPull` voor de juiste identity |
 | Registry wordt geweigerd ondanks `AcrPull` | Of ACR **ARM audience tokens** toestaat voor managed-identity-authenticatie; zie de Microsoft-documentatie hieronder |
-| Nieuwe revisie start niet | Containerlogs, containerpoort en ingestelde ingress/target port |
+| Nieuwe revisie start niet | Containerlogs, containerpoort, ingress/target port én alle drie de TCP-health-probes |
+| Startup probe failed / Activation failed | Controleer of dotNOVI luistert op 3000 en de probes niet nog op 80 staan; maak zo nodig een gecorrigeerde revisie |
 | Je ziet nog de voorbeeldapp | Of de nieuwe revisie actief is en verkeer ontvangt |
 
 > **Let op:** je hoeft voor deze opdracht geen Azure CLI of Docker op je eigen computer te installeren.
+
+Gebruik **Observe → Log stream** voor Console- en System-logs. Een melding dat de database niet is geconfigureerd is in deze ronde verwacht; controleer `/health/live` en niet `/health/ready` voor de beschikbaarheid. In Single Revision Mode kan de oude revisie zichtbaar blijven totdat de nieuwe gereed is.
 
 **Resultaat:** je Container App kan de private dotNOVI-image met tag `v1` ophalen zonder registrywachtwoorden op te slaan.
 
