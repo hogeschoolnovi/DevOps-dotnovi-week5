@@ -24,24 +24,26 @@ Controleer eerst of je resultaat van ronde 1 werkt. Verwijder daarna **alleen** 
 - de Container Apps Environment `cae-dotnovi-lab`;
 - je Azure Container Registry.
 
-Behoud de Resource Group `rg-dotnovi-lab`, de GitHub Actions-identity `id-github-dotnovi`, de OIDC-federatie, je broncode en je bestaande CI/CD-workflow. Controleer of er nog logging- of monitoringresources van de oefening bestaan.
+Behoud jouw toegewezen Resource Group, de GitHub Actions-identity `id-github-dotnovi`, de OIDC-federatie, je broncode en je bestaande CI/CD-workflow. Controleer of er nog logging- of monitoringresources van de oefening bestaan.
 
 De system-assigned managed identity verdwijnt met de verwijderde Container App. Maak bij de nieuwe Container App opnieuw een system-assigned identity aan. Roltoewijzingen op de verwijderde ACR moet je bij de nieuwe registry opnieuw instellen.
 
 ### 1.2 Richt de omgeving zelfstandig opnieuw in
 
 Maak de resources aan die nodig zijn om dotNOVI als HTTP-service te draaien. Zorg dat het voldoet aan de volgende eisen:
-- Gebruik je eigen Azure for Students-subscription en herkenbare resourcenamen;
+- Gebruik `Education - Azure Labs`, jouw toegewezen Resource Group, North Europe en herkenbare resourcenamen;
 - Publiceer images naar een **private Azure Container Registry**; laat het registry-adminaccount uitgeschakeld;
 - Host dotNOVI in Azure Container Apps, bereikbaar via HTTPS;
 - Configureer _ingress_ en de _target port_ passend bij de applicatie;
-- Kies onderbouwde, kostenbewuste instellingen voor CPU, geheugen en replicas;
+- Kies onderbouwde, kostenbewuste instellingen binnen de guardrails: Basic ACR, Consumption, één container (0.25 vCPU / 0.5 GiB of 0.5 vCPU / 1 GiB), geen init containers, Single Revision Mode en min. 0 / max. 1 replica;
 - Richt nog geen PostgreSQL-database in. Dit volgt in een latere les.
+
+Gebruik zo nodig het [ARM-template uit ronde 1](./azure-container-app-template.json); de standaard Portal-wizard kan de expliciete maximum replica-instelling weglaten. Maak geen afzonderlijke logging- of monitoringresources aan. Controleer ingress en alle drie de TCP-health-probes op poort 3000 na het vervangen van de quickstart-image.
 
 ## Opdracht 2 – Richt toegang veilig in
 Gebruik de bestaande OIDC-koppeling uit de voorbereiding. Zorg dat:
 
-- `id-github-dotnovi` images naar de nieuwe ACR kan publiceren en de opnieuw aangemaakte Container App kan bijwerken;
+- `id-github-dotnovi` de configuratie van de nieuwe ACR kan lezen, images kan publiceren en de opnieuw aangemaakte Container App kan bijwerken;
 - de system-assigned identity van de nieuwe Container App de private image kan ophalen;
 - iedere identiteit alleen de benodigde rollen heeft, op zo klein mogelijke scopes.
 
@@ -53,6 +55,7 @@ Neem onderstaande tabel over in `docs/azure-deployment.md` en vul de tabel met d
 |---|---|---|---|---|
 | `id-github-dotnovi` | ... | ... | ... | ... |
 | `id-github-dotnovi` | ... | ... | ... | ... |
+| `id-github-dotnovi` | ... | ... | ... | ... |
 | System-assigned identity van `ca-dotnovi-lab` | ... | ... | ... | ... |
 
 ## Opdracht 3 – Maak je bestaande CI/CD-pipeline herleidbaar
@@ -61,7 +64,7 @@ Je hebt al een werkende CI-workflow met een `publish`-job. Je verbetert deze wor
 
 ### 3.1 Behoud de kwaliteitsgrens
 
-De `publish`-job mag pas starten nadat alle verplichte test- en lintjobs succesvol zijn afgerond. Behoud hiervoor de juiste afhankelijkheden met `needs:`. Publiceer en deploy alleen vanaf de afgesproken OIDC/deploymentbranch.
+De `publish`-job mag pas starten nadat alle verplichte test- en lintjobs succesvol zijn afgerond. Behoud hiervoor de juiste afhankelijkheden met `needs:`. Publiceer en deploy alleen bij een push naar de afgesproken OIDC/deploymentbranch. Pull requests en handmatige CI-tests mogen geen deployment starten.
 
 ### 3.2 Gebruik een commit-SHA als image-tag
 
@@ -78,9 +81,9 @@ De imageverwijzing heeft de vorm:
 Het endpoint `/version` leest de commit-SHA uit de environment variable `APP_COMMIT_SHA`. Zorg dat de deployment dezelfde volledige SHA instelt als:
 
 - tag van de gepubliceerde Docker-image;
-- waarde van `APP_COMMIT_SHA` in de Container App.
+- waarde van `APP_COMMIT_SHA` in de draaiende container.
 
-**Let op: een image-tag alleen stelt `APP_COMMIT_SHA` niet in. Onderzoek hoe je in GitHub Actions de commit-SHA verkrijgt en hoe je bij `az containerapp update` zowel de image als de environment variable bijwerkt.
+**Let op:** een image-tag alleen stelt `APP_COMMIT_SHA` niet in. Onderzoek hoe je in GitHub Actions de commit-SHA verkrijgt. Geef de SHA bijvoorbeeld tijdens de Docker-build door via een build argument dat de Dockerfile omzet in een environment variable. Je kunt ook bij de deployment de environment variable instellen. Zorg dat een eventuele bestaande waarde in de Container App de juiste SHA niet overschrijft.
 
 Je hebt het goed gedaan wanneer de SHA van de workflowrun, de image-tag en de waarde die `/version` retourneert exact gelijk zijn.
 
@@ -161,7 +164,7 @@ Je hoeft de storing niet daadwerkelijk te veroorzaken. Voeg de foutanalyse toe a
 
 ### Opruimen
 
-Verwijder de oefenresources wanneer je ze niet meer nodig hebt. Controleer ook afzonderlijke logging- en monitoringresources. **Minimum replicas = 0 betekent niet dat alle Azure-resources kosteloos zijn!**
+Verwijder de oefenresources wanneer je ze niet meer nodig hebt (Container App, Environment en ACR). Behoud jouw toegewezen Resource Group en verwijder de GitHub-identity alleen in overleg met de docent. Maak geen extra ACR's aan; ook ongebruikte registries kosten geld. Controleer ook afzonderlijke logging- en monitoringresources. **Minimum replicas = 0 betekent niet dat alle Azure-resources kosteloos zijn!**
 
 ## Officiële documentatie
 
